@@ -149,6 +149,17 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dish{display:grid;gap:4px;padding-top:10px;border-top:1px solid var(--line)}
 .dish .lab{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .dish .nm{font-weight:700}
+.reclist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.recette{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start;scroll-margin-top:12px;transition:box-shadow .3s}
+.recette.flash{box-shadow:0 0 0 3px var(--orange)}
+.recette .lab{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.recette h3{margin-top:2px}
+.recette h4{margin:0 0 6px;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.recgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px}
+@media (max-width:560px){.recgrid{grid-template-columns:1fr}}
+.recette ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.recette ul li{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}
+.recette ol{margin:0;padding-left:20px;display:grid;gap:6px}
 .dish .ing{font-size:.85rem;color:var(--muted)}
 .dish .row{justify-content:space-between}
 .nutri{display:flex;flex-wrap:wrap;gap:6px}
@@ -223,6 +234,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
       <button role="tab" data-tab="cal" aria-selected="false">Calendrier</button>
       <button role="tab" data-tab="recap" aria-selected="false">Récap</button>
       <button role="tab" data-tab="menus" aria-selected="false">Menus</button>
+      <button role="tab" data-tab="recettes" aria-selected="false">Recettes</button>
       <button role="tab" data-tab="courses" aria-selected="false">Courses</button>
       <button role="tab" data-tab="obs" aria-selected="false">Observations</button>
       <button role="tab" data-tab="reperes" aria-selected="false">Recommandations</button>
@@ -382,6 +394,21 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
         <p class="muted" style="margin:0;font-size:.9rem">« Noter » ajoute le repas et ses quantités à la journée ouverte dans « Ma journée » (actuellement : <b id="menuTarget"></b>). Vous pourrez ensuite ajuster ou supprimer un aliment.</p>
       </div>
       <div class="menuweek" id="menuWeek"></div>
+    </section>
+
+    <!-- RECETTES -->
+    <section id="tab-recettes" hidden style="display:grid;gap:22px">
+      <div class="card reco">
+        <h2>Recettes des menus</h2>
+        <p>La préparation pas à pas de chacun des 28 repas proposés dans « Menus ». Les quantités s'adaptent au nombre de personnes.</p>
+        <div class="row" style="gap:12px">
+          <label style="width:auto">Repas<select id="recRepas" style="width:auto"></select></label>
+          <label style="flex:1;min-width:180px">Chercher un plat ou un aliment<input id="recQ" type="search" placeholder="ex. poulet, lentilles, porridge…"></label>
+          <div style="display:grid;gap:4px"><span class="muted" style="font-size:.85rem">Pour</span><div class="row" style="gap:6px"><button class="btn ghost small" data-pers="-1" aria-label="Une personne de moins">−</button><b id="recPers" style="min-width:4.5em;text-align:center"></b><button class="btn ghost small" data-pers="1" aria-label="Une personne de plus">+</button></div></div>
+        </div>
+        <span class="pill l" id="recCount" style="justify-self:start"></span>
+      </div>
+      <div class="reclist" id="recList"></div>
     </section>
 
     <!-- COURSES -->
@@ -704,7 +731,7 @@ async function initStore(){
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 function showTab(t){
   document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));
-  ["jour","cal","recap","menus","courses","obs","reperes"].forEach(x=>{$("#tab-"+x).hidden=x!==t});
+  ["jour","cal","recap","menus","recettes","courses","obs","reperes"].forEach(x=>{$("#tab-"+x).hidden=x!==t});
   try{localStorage.setItem("carnet-tab",t)}catch(e){}
   renderAll();
 }
@@ -1275,11 +1302,63 @@ $("#age").addEventListener("input",e=>{clearTimeout(ageT);const v=parseFloat(e.t
 function renderMenus(){
   $("#menuTarget").textContent=fmtLong(cur);
   $("#menuWeek").innerHTML=MENUS.map((dm,di)=>`<div class="menuday"><h3>${dm.j}</h3>${Object.entries(RKEYS).map(([rk,rn])=>{const m=dm[rk];const kc=m.ings.reduce((a,g)=>a+(kcalOf(g)||0),0);const ben=[...new Set(m.ings.map(g=>CATMAP[g.cat]?.c==="v"?g.cat:null).filter(Boolean))].map(c=>CATBEN[c].split(",")[0]).slice(0,3).join(" · ");
-    return`<div class="dish"><span class="lab">${rn}</span><span class="nm">${esc(m.n)}</span><span class="ing">${m.ings.map(g=>`${esc(g.aliment)} ${g.qte} ${esc(g.unite)}`).join(", ")}</span><span class="ing" style="color:var(--vert)">${esc(ben)}</span><div class="row"><span class="qty">≈ ${kc} kcal</span><button class="btn ghost small" data-menu="${di}|${rk}">Noter</button></div></div>`}).join("")}</div>`).join("");
+    return`<div class="dish"><span class="lab">${rn}</span><span class="nm">${esc(m.n)}</span><span class="ing">${m.ings.map(g=>`${esc(g.aliment)} ${g.qte} ${esc(g.unite)}`).join(", ")}</span><span class="ing" style="color:var(--vert)">${esc(ben)}</span><div class="row"><span class="qty">≈ ${kc} kcal</span><span class="row" style="gap:6px"><button class="btn ghost small" data-recette="${di}|${rk}">Recette</button><button class="btn ghost small" data-menu="${di}|${rk}">Noter</button></span></div></div>`}).join("")}</div>`).join("");
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-menu]");if(!b)return;const [di,rk]=b.dataset.menu.split("|");const m=MENUS[+di][rk];
   mutate(d=>m.ings.forEach(g=>d.meals.push({id:uid(),repas:RKEYS[rk],aliment:g.aliment,qte:g.qte,unite:g.unite,cat:g.cat})));
   b.textContent="Noté ✓";setTimeout(()=>{b.textContent="Noter"},1800)});
+
+/* ---------- Recettes ---------- */
+const RECETTES={
+"0|pd":[5,"Chauffer le lait de coco avec les flocons d'avoine à feu doux, 3 à 4 minutes, en remuant jusqu'à ce que ce soit crémeux.","Verser dans un bol, ajouter les fruits rouges (décongelés ou frais).","Parsemer de noix concassées."],
+"0|de":[10,"Rincer et égoutter les lentilles cuites.","Râper les carottes.","Émietter les sardines égouttées sur les lentilles.","Arroser d'huile d'olive, ajouter un filet de citron, du persil et un peu de poivre. Mélanger."],
+"0|co":[2,"Verser le yaourt dans un bol.","Parsemer de graines de courge (grillées 2 minutes à la poêle à sec pour plus de goût)."],
+"0|di":[30,"Éplucher la patate douce, la couper en cubes et la cuire 15 minutes à la vapeur.","Cuire les haricots verts 10 minutes à la vapeur ou à l'eau bouillante.","Frotter le poisson avec le curcuma, un peu de poivre et d'huile d'olive.","Cuire le poisson 3 à 4 minutes de chaque côté à la poêle. Servir avec un filet de citron."],
+"1|pd":[10,"Faire tomber les épinards 2 minutes à la poêle avec un filet d'huile d'olive.","Battre les œufs, les verser sur les épinards et remuer à feu doux jusqu'à ce qu'ils soient juste pris.","Servir avec le pain complet grillé."],
+"1|de":[30,"Cuire le riz complet (environ 25 minutes) si vous n'en avez pas de prêt.","Couper le poulet en morceaux, le faire dorer 5 minutes à la poêle.","Ajouter le gingembre râpé et le lait de coco, laisser mijoter 10 minutes.","Cuire les brocolis 6 à 8 minutes à la vapeur. Servir le tout ensemble."],
+"1|co":[3,"Éplucher la papaye, retirer les graines et la couper en cubes.","Servir avec les amandes."],
+"1|di":[30,"Faire revenir l'oignon émincé 3 minutes dans un filet d'huile d'olive.","Ajouter le potiron en cubes et les champignons émincés, couvrir d'eau à hauteur et cuire 20 minutes.","Ajouter les lentilles cuites, réchauffer 3 minutes.","Mixer tout ou une partie selon la texture voulue. Poivrer, ajouter un peu de curcuma si vous aimez."],
+"2|pd":[3,"Verser le fromage blanc dans un bol.","Éplucher et couper les kiwis en rondelles.","Parsemer de graines de lin moulues (mieux assimilées que entières)."],
+"2|de":[20,"Cuire le quinoa 12 minutes dans 2 fois son volume d'eau si vous n'en avez pas de prêt.","Cuire le saumon 4 minutes de chaque côté à la poêle ou 12 minutes au four à 180 °C.","Couper l'avocat en tranches.","Dresser sur la salade avec un filet d'huile d'olive et de citron."],
+"2|co":[3,"Couper l'ananas en morceaux.","Servir avec les 2 noix du Brésil (pas plus : elles sont très riches en sélénium)."],
+"2|di":[25,"Éplucher l'igname, la couper en morceaux et la cuire 20 minutes à l'eau ou à la vapeur.","Faire revenir les champignons émincés 5 minutes à la poêle.","Battre les œufs, les verser sur les champignons et cuire à feu doux.","Ajouter le cresson au moment de plier l'omelette."],
+"3|pd":[8,"Chauffer le lait de coco avec les flocons de sarrasin, 4 à 5 minutes, en remuant.","Ajouter la banane en rondelles.","Saupoudrer de cannelle."],
+"3|de":[15,"Couper la courgette en rondelles et la faire sauter 5 minutes dans un filet d'huile d'olive.","Ajouter les crevettes, l'ail haché et du persil, cuire 3 à 4 minutes.","Ajouter les haricots mungo cuits et réchauffer 2 minutes."],
+"3|co":[2,"Rincer les framboises.","Servir avec les noisettes."],
+"3|di":[30,"Éplucher le taro, le couper en morceaux et le cuire 20 minutes à l'eau.","Émincer finement le chou.","Faire dorer la dinde en lanières 5 minutes à la poêle.","Ajouter le chou et le gingembre râpé, faire sauter 6 à 8 minutes. Servir avec le taro."],
+"4|pd":[3,"Verser le yaourt dans un bol.","Ajouter les fraises coupées en morceaux.","Parsemer de flocons d'avoine."],
+"4|de":[25,"Cuire les pommes de terre 20 minutes à la vapeur.","Émincer finement le chou, l'assaisonner avec l'huile de colza et un filet de vinaigre ou de citron.","Cuire le maquereau 4 minutes de chaque côté à la poêle ou utiliser du maquereau en boîte au naturel."],
+"4|co":[2,"Laver la pomme et la couper en quartiers.","Servir avec les amandes."],
+"4|di":[30,"Cuire le riz complet si vous n'en avez pas de prêt.","Faire chauffer le lait de coco avec le curcuma (et un peu de gingembre ou de curry doux si vous aimez).","Ajouter les pois chiches cuits, laisser mijoter 10 minutes.","Ajouter les épinards et les laisser tomber 2 minutes. Servir avec le riz."],
+"5|pd":[8,"Plonger les œufs dans l'eau bouillante, 3 minutes pour un jaune coulant.","Écraser l'avocat sur le pain complet grillé, avec un filet de citron et du poivre.","Servir les œufs à côté."],
+"5|de":[20,"Cuire le sarrasin 10 à 12 minutes à l'eau si vous n'en avez pas de prêt.","Couper les tomates, les assaisonner d'huile d'olive et de basilic.","Griller le thon 2 à 3 minutes de chaque côté à la poêle très chaude."],
+"5|co":[3,"Éplucher la mangue et la couper en cubes.","Parsemer de graines de courge."],
+"5|di":[30,"Cuire le riz noir (environ 30 minutes) si vous n'en avez pas de prêt.","Couper le tofu en cubes et le faire dorer 5 minutes à la poêle.","Ajouter les légumes émincés (poivron, carotte, chou…) et faire sauter 6 minutes.","Ajouter les algues réhydratées et un peu de gingembre. Servir avec le riz noir."],
+"6|pd":[15,"Écraser la banane, ajouter l'œuf et les flocons d'avoine, mélanger.","Cuire de petites louches de pâte 2 minutes de chaque côté dans une poêle légèrement huilée.","Servir avec les fruits rouges."],
+"6|de":[45,"Préchauffer le four à 200 °C.","Couper les carottes, la courgette et la patate douce en morceaux, les mélanger avec l'huile d'olive, des herbes et du poivre.","Poser le poulet sur les légumes avec des herbes (thym, romarin).","Enfourner 35 à 40 minutes en retournant à mi-cuisson."],
+"6|co":[2,"Verser le fromage blanc dans un bol.","Ajouter le kiwi en rondelles."],
+"6|di":[20,"Cuire le mélange boulgour-quinoa 10 minutes dans 3 fois son volume d'eau bouillante.","Cuire les brocolis 6 à 8 minutes à la vapeur.","Cuire le cabillaud 8 à 10 minutes à la vapeur. Servir avec un filet d'huile d'olive et de citron."]
+};
+const recState={repas:"",q:"",pers:1};
+try{const p=parseInt(localStorage.getItem("carnet-rec-pers"));if(p>0&&p<9)recState.pers=p}catch(e){}
+const fmtRQ=(q,p)=>{const v=q*p;return Number.isInteger(v)?String(v):String(Math.round(v*10)/10).replace(".",",")};
+function renderRecettes(){
+  const list=[];MENUS.forEach((dm,di)=>Object.keys(RKEYS).forEach(rk=>{const r=RECETTES[di+"|"+rk];if(r)list.push({di,rk,dm,m:dm[rk],r})}));
+  const q=norm(recState.q);
+  const sel=list.filter(x=>(!recState.repas||x.rk===recState.repas)&&(!q||norm(x.m.n+" "+x.m.ings.map(g=>g.aliment).join(" ")).includes(q)));
+  $("#recPers").textContent=recState.pers+" pers.";
+  $("#recCount").textContent=sel.length+" recette"+(sel.length>1?"s":"");
+  $("#recList").innerHTML=sel.length?sel.map(x=>{const p=recState.pers;const kc=x.m.ings.reduce((a,g)=>a+(kcalOf(g)||0),0);
+    return`<article class="recette" id="rec-${x.di}-${x.rk}"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><span class="lab">${RKEYS[x.rk]} · menu du ${x.dm.j.toLowerCase()}</span><h3>${esc(x.m.n)}</h3></div><span class="pill l">⏱ ${x.r[0]} min</span></div>
+    <div class="recgrid"><div><h4>Ingrédients${p>1?` (${p} pers.)`:""}</h4><ul>${x.m.ings.map(g=>`<li><span class="dot ${CATMAP[g.cat]?.c||"o"}"></span>${esc(g.aliment)} <b>${fmtRQ(g.qte,p)} ${esc(g.unite)}</b></li>`).join("")}</ul></div>
+    <div><h4>Préparation</h4><ol>${x.r.slice(1).map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div></div>
+    <div class="row" style="justify-content:space-between"><span class="qty">≈ ${kc} kcal par personne</span><button class="btn ghost small" data-menu="${x.di}|${x.rk}">Noter dans ma journée</button></div></article>`}).join(""):`<div class="empty">Aucune recette ne correspond. Essayez un autre mot ou « Tous les repas ».</div>`;
+}
+$("#recRepas").innerHTML=`<option value="">Tous les repas</option>`+Object.entries(RKEYS).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+$("#recRepas").onchange=e=>{recState.repas=e.target.value;renderRecettes()};
+$("#recQ").addEventListener("input",e=>{recState.q=e.target.value;renderRecettes()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pers]");if(!b)return;recState.pers=Math.min(8,Math.max(1,recState.pers+(+b.dataset.pers)));try{localStorage.setItem("carnet-rec-pers",recState.pers)}catch(err){}renderRecettes()});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-recette]");if(!b)return;const [di,rk]=b.dataset.recette.split("|");recState.repas="";recState.q="";$("#recRepas").value="";$("#recQ").value="";showTab("recettes");setTimeout(()=>{const el=$("#rec-"+di+"-"+rk);if(el){el.scrollIntoView({behavior:"smooth",block:"start"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1600)}},60)});
 
 /* ---------- Recommandations : table thyroïde ---------- */
 $("#nutriRef").innerHTML=`<table><thead><tr><th>Élément</th><th>Besoin</th><th>Où le trouver</th></tr></thead><tbody>${NUTRI.map(n=>`<tr><td><b>${n.n}</b></td><td class="num">${esc(n.b)||"–"}</td><td>${esc(n.src)}</td></tr>`).join("")}</tbody></table>`;
@@ -1333,6 +1412,7 @@ function renderAll(){
   if(!$("#tab-recap").hidden){renderRecap()}
   if(!$("#tab-courses").hidden)renderCourses();
   if(!$("#tab-menus").hidden)renderMenus();
+  if(!$("#tab-recettes").hidden)renderRecettes();
   if(!$("#tab-obs").hidden)renderObs();
   if(!$("#tab-jour").hidden)renderPlans();
   if(document.activeElement!==$("#poids"))$("#poids").value=profil.poids||"";
@@ -1342,7 +1422,7 @@ function renderAll(){
   if(!$("#tab-recap").hidden)renderEqWeek();
 }
 let t0="jour";try{t0=localStorage.getItem("carnet-tab")||"jour"}catch(e){}
-showTab(["jour","cal","recap","menus","courses","obs","reperes"].includes(t0)?t0:"jour");
+showTab(["jour","cal","recap","menus","recettes","courses","obs","reperes"].includes(t0)?t0:"jour");
 initStore();
 })();
 </script>
