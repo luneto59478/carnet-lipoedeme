@@ -255,6 +255,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 <main>
   <div class="wrap">
     <div id="status" class="notice" hidden></div>
+    <div id="addLink" class="card" hidden style="border-color:var(--lagon)"></div>
 
     <!-- MA JOURNÉE -->
     <section id="tab-jour" class="grid2" style="display:grid">
@@ -636,6 +637,7 @@ const NUTRI=[
 ];
 function nutriOf(meals){const on=new Set();meals.forEach(m=>{const a=norm(m.aliment);NUTRI.forEach(n=>{if(n.kw.some(k=>a.includes(k))||(n.cats||[]).includes(m.cat))on.add(n.id)})});return on}
 const SENS=["Bien","Ballonnements","Somnolence","Lourdeur","Reflux","Faim vite revenue"];
+const RKEYS_LIST=["Petit-déjeuner","Déjeuner","Collation","Dîner"];
 const RKEYS={pd:"Petit-déjeuner",de:"Déjeuner",co:"Collation",di:"Dîner"};
 const M=(n,ings)=>({n,ings:ings.map(([a,q,u,c])=>({aliment:a,qte:q,unite:u,cat:c}))});
 const MENUS=[
@@ -737,6 +739,26 @@ async function initStore(){
     showStatus("Vos saisies sont gardées dans ce navigateur, sur cet appareil.");
     renderAll();
   }
+  checkAddLink();
+}
+/* ---------- Ajout d'un repas par lien (#ajout=…) ---------- */
+window.addEventListener("hashchange",()=>checkAddLink());
+function checkAddLink(){
+  const m=location.hash.match(/^#ajout=([A-Za-z0-9_-]+)$/);if(!m)return;
+  let p;try{p=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))))}catch(e){return}
+  const clear=()=>{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){location.hash=""}$("#addLink").hidden=true};
+  if(!p||!/^\d{4}-\d{2}-\d{2}$/.test(p.d)||!Array.isArray(p.a)||!p.a.length||!RKEYS_LIST.includes(p.r)){clear();return}
+  let done={};try{done=JSON.parse(localStorage.getItem("carnet-ajouts")||"{}")||{}}catch(e){}
+  const dt=new Date(p.d+"T00:00:00");const items=p.a.slice(0,30).map(x=>({aliment:String(x[0]).slice(0,80),qte:+x[1]||0,unite:String(x[2]||"g").slice(0,20),cat:CATMAP[x[3]]?x[3]:"leg",kcal:x[4]!=null&&x[4]!==""?+x[4]:null}));
+  const box=$("#addLink");box.hidden=false;
+  box.innerHTML=`<h2>Ajouter ce repas ?</h2><p style="margin:0"><b>${esc(p.r)}</b> du <b>${esc(fmtLong(dt))}</b></p>
+   <ul class="items">${items.map(i=>`<li><span class="dot ${CATMAP[i.cat].c}"></span><span class="what">${esc(i.aliment)}</span><span class="qty">${i.qte} ${esc(i.unite)}</span><span></span></li>`).join("")}</ul>
+   ${done[p.id]?`<p class="notice" style="margin:0">Ce repas a déjà été ajouté depuis ce lien. Vous pouvez l'ajouter une seconde fois si besoin.</p>`:""}
+   <div class="row"><button class="btn" id="addLinkOk">Ajouter</button><button class="btn ghost" id="addLinkNo">Ignorer</button></div>`;
+  $("#addLinkNo").onclick=clear;
+  $("#addLinkOk").onclick=()=>{const k=p.d;const d=structuredClone(getDay(k));items.forEach(i=>{const o={id:uid(),repas:p.r,aliment:i.aliment,qte:i.qte,unite:i.unite,cat:i.cat};if(i.kcal!=null)o.kcal=i.kcal;d.meals.push(o)});
+    days[k]=d;persist(k);done[p.id||k+p.r]=Date.now();try{localStorage.setItem("carnet-ajouts",JSON.stringify(done))}catch(e){}
+    cur=dt;clear();showTab("jour");renderAll();showStatus("Repas ajouté ✓");setTimeout(()=>showStatus(""),4000)};
 }
 
 /* ---------- Onglets ---------- */
