@@ -624,7 +624,7 @@ const GOAL_WEEK=150, GLASSES=8;
 const norm=s=>String(s||"").toLowerCase().replace(/œ/g,"oe").replace(/æ/g,"ae").normalize("NFD").replace(/[̀-ͯ]/g,"");
 Object.assign(SUGG,{"myrtilles":"fru","mûres":"fru","framboises":"fru","fraises":"fru","kiwi":"fru","mangue":"fru","noisettes":"gra","graines de sésame":"gra","graines de courge":"gra","noix du brésil":"gra","noix de cajou":"gra","huile de colza":"gra","huile de noix":"gra","huile de coco":"gra","lait de coco":"gra","riz noir":"rco","sarrasin":"rco","flocons de sarrasin":"rco","pommes de terre":"cer","tofu":"lgm","haricots mungo":"lgm","haricots blancs":"lgm","dinde":"vol","fromage blanc":"lai","champignons":"leg","cresson":"leg","algues":"leg","potiron":"leg","haricots verts":"leg","oignon":"leg","ail":"leg","piment de cayenne":"epi","persil":"epi","thym":"epi","basilic":"epi","cannelle":"epi","thé blanc":"epi","thé noir":"epi","mélange boulgour-quinoa (sec)":"cer","mélange boulgour-quinoa cuit":"cer","cabillaud":"poi","poisson du lagon":"poi","huîtres":"poi","moules":"poi","palourdes":"poi","foie":"vro","boudin":"vro"});
 const NUTRI=[
- {id:"iode",n:"Iode",b:"≈ 150 µg/j",src:"Algues, cabillaud, huîtres, sel marin iodé, pomme de terre, yaourt nature entier, œufs, haricots blancs, crevettes ; épinards, cresson, oignon, navet, radis, carotte ; fraises, ananas, kiwi, agrumes ; noix du Brésil",kw:["algue","cabillaud","huitre","sel iode","pomme de terre","pommes de terre","yaourt","oeuf","haricots blancs","crevette","epinard","cresson","oignon","navet","radis","carotte","fraise","ananas","kiwi","orange","citron","pamplemousse","mandarine","agrume","noix du bresil"]},
+ {id:"iode",n:"Iode",b:"≈ 150 µg/j",src:"Algues, cabillaud, huîtres, sel marin iodé, pomme de terre, yaourt nature entier, œufs, haricots blancs, crevettes ; épinards, cresson, oignon, navet, radis, carotte ; fraises, ananas, kiwi, agrumes ; noix du Brésil",kw:["algue","cabillaud","morue","huitre","sel iode","pomme de terre","pommes de terre","yaourt","oeuf","haricots blancs","crevette","epinard","cresson","oignon","navet","radis","carotte","fraise","ananas","kiwi","orange","citron","pamplemousse","mandarine","agrume","noix du bresil"]},
  {id:"tyr",n:"Tyrosine",b:"1 à 2 g/j",src:"Œufs, volaille, crustacés, parmesan, emmental, edam, gouda, bacon, foies, flocons d'avoine trempés, lentilles, graines de courge, amandes, noix de pécan",kw:["oeuf","volaille","poulet","dinde","crevette","crabe","langouste","crustace","parmesan","emmental","edam","gouda","bacon","foie","avoine","lentille","graines de courge","amande","pecan"]},
  {id:"vd",n:"Vitamine D",b:"≈ 600 UI/j",src:"D3 : huile de foie de morue (en gélules plutôt qu'en bouteille), saumon, sardines, fromage blanc entier, jaune d'œuf. D2 : avocat, champignons",kw:["foie de morue","saumon","sardine","fromage blanc","oeuf","avocat","champignon"]},
  {id:"va",n:"Vitamine A",b:"650 µg/j (femmes)",src:"Vitamine A : foie de bœuf, œufs, beurre. Provitamine A : patate douce, carottes, épinards, fruits orange",kw:["foie","oeuf","beurre","patate douce","carotte","epinard","papaye","mangue","abricot","orange","potiron","citrouille","melon"]},
@@ -751,12 +751,13 @@ function checkAddLink(){
   let done={};try{done=JSON.parse(localStorage.getItem("carnet-ajouts")||"{}")||{}}catch(e){}
   const dt=new Date(p.d+"T00:00:00");const items=p.a.slice(0,30).map(x=>({aliment:String(x[0]).slice(0,80),qte:+x[1]||0,unite:String(x[2]||"g").slice(0,20),cat:CATMAP[x[3]]?x[3]:"leg",kcal:x[4]!=null&&x[4]!==""?+x[4]:null}));
   const box=$("#addLink");box.hidden=false;
-  box.innerHTML=`<h2>Ajouter ce repas ?</h2><p style="margin:0"><b>${esc(p.r)}</b> du <b>${esc(fmtLong(dt))}</b></p>
+  box.innerHTML=`<h2>${p.x?"Remplacer":"Ajouter"} ce repas ?</h2><p style="margin:0"><b>${esc(p.r)}</b> du <b>${esc(fmtLong(dt))}</b></p>
    <ul class="items">${items.map(i=>`<li><span class="dot ${CATMAP[i.cat].c}"></span><span class="what">${esc(i.aliment)}</span><span class="qty">${i.qte} ${esc(i.unite)}</span><span></span></li>`).join("")}</ul>
    ${done[p.id]?`<p class="notice" style="margin:0">Ce repas a déjà été ajouté depuis ce lien. Vous pouvez l'ajouter une seconde fois si besoin.</p>`:""}
-   <div class="row"><button class="btn" id="addLinkOk">Ajouter</button><button class="btn ghost" id="addLinkNo">Ignorer</button></div>`;
+   ${p.x?`<p class="notice" style="margin:0">Remplace ce qui est déjà noté au ${esc(p.r.toLowerCase())} de ce jour.</p>`:""}
+   <div class="row"><button class="btn" id="addLinkOk">${p.x?"Remplacer":"Ajouter"}</button><button class="btn ghost" id="addLinkNo">Ignorer</button></div>`;
   $("#addLinkNo").onclick=clear;
-  $("#addLinkOk").onclick=()=>{const k=p.d;const d=structuredClone(getDay(k));items.forEach(i=>{const o={id:uid(),repas:p.r,aliment:i.aliment,qte:i.qte,unite:i.unite,cat:i.cat};if(i.kcal!=null)o.kcal=i.kcal;d.meals.push(o)});
+  $("#addLinkOk").onclick=()=>{const k=p.d;const d=structuredClone(getDay(k));if(p.x)d.meals=d.meals.filter(m=>m.repas!==p.r);items.forEach(i=>{const o={id:uid(),repas:p.r,aliment:i.aliment,qte:i.qte,unite:i.unite,cat:i.cat};if(i.kcal!=null)o.kcal=i.kcal;d.meals.push(o)});
     days[k]=d;persist(k);done[p.id||k+p.r]=Date.now();try{localStorage.setItem("carnet-ajouts",JSON.stringify(done))}catch(e){}
     cur=dt;clear();showTab("jour");renderAll();showStatus("Repas ajouté ✓");setTimeout(()=>showStatus(""),4000)};
 }
@@ -1163,7 +1164,7 @@ $("#garminFile").addEventListener("change",async e=>{
 /* ---------- Calories et bienfaits ---------- */
 const KCAL={"flocons d'avoine":370,"flocons de sarrasin":350,"avoine":370,"lait de coco":190,"fruits rouges":45,"myrtilles":57,"mures":43,"framboises":50,"fraises":33,"noix du bresil":660,"noix de cajou":590,"noix de pecan":690,"noix":650,"amandes":580,"noisettes":630,"graines de courge":560,"graines de lin":530,"graines de chia":490,"graines de sesame":570,
 "lentilles cuites":115,"lentilles":115,"pois chiches cuits":140,"pois chiches":140,"haricots mungo cuits":105,"haricots mungo":105,"haricots rouges":125,"haricots blancs":110,"tofu":120,
-"sardines":210,"sardine":210,"maquereau":230,"saumon":200,"thon":130,"cabillaud":82,"poisson du lagon":100,"poisson":100,"crevettes":100,"huitres":70,"moules":90,"palourdes":75,
+"sardines":210,"sardine":210,"maquereau":230,"foie de morue":520,"saumon":200,"thon":130,"cabillaud":82,"poisson du lagon":100,"poisson":100,"crevettes":100,"huitres":70,"moules":90,"palourdes":75,
 "poulet":165,"dinde":135,"oeufs":145,"oeuf":145,"boeuf":220,"porc":250,"jambon":120,"saucisson":420,"corned-beef":220,"foie":135,"boudin":330,"bacon":450,
 "yaourt nature":60,"yaourt":60,"fromage blanc":75,"lait":47,"fromage":380,"beurre":740,
 "carottes":40,"carotte":40,"haricots verts":30,"epinards":25,"brocolis":35,"potiron":26,"champignons":22,"oignon":40,"salade verte":15,"salade":15,"cresson":20,"courgette":17,"chou":25,"tomates":18,"tomate":18,"legumes sautes":50,"legumes":35,"algues":30,"ail":130,"avocat":160,
