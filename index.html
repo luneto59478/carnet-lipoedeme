@@ -149,6 +149,10 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dish{display:grid;gap:4px;padding-top:10px;border-top:1px solid var(--line)}
 .dish .lab{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .dish .nm{font-weight:700}
+#menuDays{display:grid;grid-template-columns:repeat(7,1fr);width:100%;max-width:560px;justify-self:start}
+#menuDays button{padding:9px 2px;min-width:0}
+#menuDays button[data-mday="-1"]{grid-column:1/-1;border-bottom:1px solid var(--line)}
+.daysel button.today:not(.on){color:var(--lagon);text-decoration:underline;text-underline-offset:3px}
 .reclist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
 .recette{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start;scroll-margin-top:12px;transition:box-shadow .3s}
 .recette.flash{box-shadow:0 0 0 3px var(--orange)}
@@ -400,6 +404,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
         <p>Une semaine type pour une personne, construite avec les aliments à favoriser et des sources des micronutriments de la thyroïde (iode, sélénium, zinc, fer, vitamine D). Les quantités sont indicatives.</p>
         <p class="muted" style="margin:0;font-size:.9rem">« Noter » ajoute le repas et ses quantités à la journée ouverte dans « Ma journée » (actuellement : <b id="menuTarget"></b>). Vous pourrez ensuite ajuster ou supprimer un aliment.</p>
       </div>
+      <div class="seg daysel" id="menuDays" role="group" aria-label="Jour du menu"></div>
       <div class="menuweek" id="menuWeek"></div>
     </section>
 
@@ -1324,11 +1329,15 @@ $("#taille").addEventListener("input",e=>{clearTimeout(tailleT);const v=parseFlo
 $("#age").addEventListener("input",e=>{clearTimeout(ageT);const v=parseFloat(e.target.value);ageT=setTimeout(()=>{profil.age=v>0?v:null;persistProfil();renderAll()},700)});
 
 /* ---------- Menus ---------- */
+let menuDay=(new Date().getDay()+6)%7;
 function renderMenus(){
   $("#menuTarget").textContent=fmtLong(cur);
-  $("#menuWeek").innerHTML=MENUS.map((dm,di)=>`<div class="menuday"><h3>${dm.j}</h3>${Object.entries(RKEYS).map(([rk,rn])=>{const m=dm[rk];const kc=m.ings.reduce((a,g)=>a+(kcalOf(g)||0),0);const ben=[...new Set(m.ings.map(g=>CATMAP[g.cat]?.c==="v"?g.cat:null).filter(Boolean))].map(c=>CATBEN[c].split(",")[0]).slice(0,3).join(" · ");
+  const tdi=(new Date().getDay()+6)%7;
+  $("#menuDays").innerHTML=`<button data-mday="-1" class="${menuDay<0?"on":""}" aria-pressed="${menuDay<0}">Toute la semaine</button>`+MENUS.map((dm,di)=>`<button data-mday="${di}" class="${menuDay===di?"on":""} ${di===tdi?"today":""}" aria-pressed="${menuDay===di}" title="${dm.j}${di===tdi?" (aujourd'hui)":""}">${dm.j.slice(0,3)}</button>`).join("");
+  $("#menuWeek").innerHTML=MENUS.map((dm,di)=>menuDay>=0&&di!==menuDay?"":`<div class="menuday"><h3>${dm.j}</h3>${Object.entries(RKEYS).map(([rk,rn])=>{const m=dm[rk];const kc=m.ings.reduce((a,g)=>a+(kcalOf(g)||0),0);const ben=[...new Set(m.ings.map(g=>CATMAP[g.cat]?.c==="v"?g.cat:null).filter(Boolean))].map(c=>CATBEN[c].split(",")[0]).slice(0,3).join(" · ");
     return`<div class="dish"><span class="lab">${rn}</span><span class="nm">${esc(m.n)}</span><span class="ing">${m.ings.map(g=>`${esc(g.aliment)} ${g.qte} ${esc(g.unite)}`).join(", ")}</span><span class="ing" style="color:var(--vert)">${esc(ben)}</span><div class="row"><span class="qty">≈ ${kc} kcal</span><span class="row" style="gap:6px"><button class="btn ghost small" data-recette="${di}|${rk}">Recette</button><button class="btn ghost small" data-menu="${di}|${rk}">Noter</button></span></div></div>`}).join("")}</div>`).join("");
 }
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mday]");if(!b)return;menuDay=+b.dataset.mday;renderMenus()});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-menu]");if(!b)return;const [di,rk]=b.dataset.menu.split("|");const m=MENUS[+di][rk];
   mutate(d=>m.ings.forEach(g=>d.meals.push({id:uid(),repas:RKEYS[rk],aliment:g.aliment,qte:g.qte,unite:g.unite,cat:g.cat})));
   b.textContent="Noté ✓";setTimeout(()=>{b.textContent="Noter"},1800)});
