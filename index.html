@@ -174,6 +174,12 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .obs .meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:.85rem;color:var(--muted)}
 .obs p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .obs audio{width:100%;max-width:420px}
+.tgoal{display:grid;gap:8px;padding:12px;border-radius:10px;background:var(--bg)}
+.tgoal .bar{height:9px;border-radius:5px;background:var(--line);overflow:hidden}
+.tgoal .bar i{display:block;height:100%;background:var(--vert)}
+.tgoal ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.tgoal li{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;font-size:.92rem}
+.tgoal li b{color:var(--ink)}
 .src.n{background:var(--rouge-soft);color:var(--rouge)}
 .eq{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:start}
 @media (max-width:620px){.eq{grid-template-columns:1fr}}
@@ -336,6 +342,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
           <h2>Thyroïde : micronutriments du jour</h2>
           <p class="muted" style="margin:0;font-size:.85rem">Allumé quand un aliment noté en est une source, d'après la fiche de la diététicienne.</p>
           <div class="nutri" id="nutriDay"></div>
+          <div id="thyroGoal"></div>
         </div>
       </div>
     </section>
@@ -770,6 +777,24 @@ $("#todayBtn").onclick=()=>{cur=new Date();cur.setHours(0,0,0,0);renderAll()};
 $("#dayPick").onchange=e=>{if(e.target.value){cur=fromKey(e.target.value);renderAll()}};
 
 function score(d){const n=d.meals.length;if(!n)return null;const v=d.meals.filter(m=>CATMAP[m.cat]?.c==="v").length;return Math.round(v/n*100)}
+/* Objectif thyroïde : nutriments clés du jour + vitamine D sur la semaine */
+const THYRO_JOUR=[
+ {id:"iode",ic:"🐟",n:"Iode",tip:"cabillaud, crevettes, huîtres, un œuf, un yaourt nature, des épinards ou une pincée de sel iodé"},
+ {id:"se",ic:"🌰",n:"Sélénium",tip:"2 noix du Brésil (pas plus), du poisson ou un œuf"},
+ {id:"zn",ic:"🦐",n:"Zinc",tip:"huîtres, un œuf, du poulet, du fromage ou des noix de cajou"},
+ {id:"fe",ic:"🥬",n:"Fer",tip:"lentilles, épinards, flocons d'avoine ou riz complet, avec un agrume ou un kiwi pour mieux l'absorber"},
+ {id:"tyr",ic:"🥚",n:"Tyrosine",tip:"œufs, volaille, lentilles ou amandes"}
+];
+function renderThyroGoal(on){
+  const ok=THYRO_JOUR.filter(t=>on.has(t.id)),miss=THYRO_JOUR.filter(t=>!on.has(t.id));
+  const m=monday(cur);let vd=0;for(let i=0;i<7;i++){const dd=days[key(addDays(m,i))];if(dd&&nutriOf(dd.meals).has("vd"))vd++}
+  const pct=Math.round(ok.length/THYRO_JOUR.length*100);
+  const vdTxt=vd>=3?`<li><span>☀️</span><span><b>Vitamine D :</b> ${vd} jours cette semaine avec poisson gras, œuf ou champignons. Objectif atteint ✓</span></li>`:`<li><span>☀️</span><span><b>Vitamine D :</b> ${vd} jour${vd>1?"s":""} sur 3 visés cette semaine. Pensez sardines, maquereau, saumon ou thon 2 à 3 fois par semaine.</span></li>`;
+  $("#thyroGoal").innerHTML=`<div class="tgoal"><div class="row" style="justify-content:space-between"><b>Objectif du jour : ${ok.length} / ${THYRO_JOUR.length} nutriments clés</b><span class="pill ${ok.length===THYRO_JOUR.length?"v":ok.length>=3?"o":"r"}">${pct} %</span></div>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <ul>${miss.length?miss.map(t=>`<li><span>${t.ic}</span><span><b>Pas encore ${/^[aeiouy]/i.test(t.n)?"d'":"de "}${t.n.toLowerCase()} :</b> pensez à ${t.tip}.</span></li>`).join(""):`<li><span>✅</span><span><b>Tous les nutriments clés sont couverts aujourd'hui.</b></span></li>`}${vdTxt}</ul>
+  <p class="muted" style="margin:0;font-size:.8rem">Repères généraux pour soutenir la thyroïde. Évitez les excès d'algues et plus de 2 noix du Brésil par jour ; pas de complément sans avis médical.</p></div>`;
+}
 function renderDay(){
   const k=key(cur),d=getDay(k);
   $("#dayTitle").textContent=fmtLong(cur);$("#dayPick").value=k;
@@ -783,7 +808,7 @@ function renderDay(){
   $("#waterTxt").textContent=`— ${(d.eau*0.25).toLocaleString("fr-FR")} L`;
   $("#pain").innerHTML=Array.from({length:11},(_,i)=>`<button class="${d.douleur===i?"on":""}" data-pain="${i}">${i}</button>`).join("");
   if(document.activeElement!==$("#note"))$("#note").value=d.note||"";
-  const on=nutriOf(d.meals);$("#nutriDay").innerHTML=NUTRI.map(n=>`<span class="nchip ${on.has(n.id)?"on":""}" title="${esc(n.src)}">${on.has(n.id)?"✓ ":""}${n.n}</span>`).join("");
+  const on=nutriOf(d.meals);renderThyroGoal(on);$("#nutriDay").innerHTML=NUTRI.map(n=>`<span class="nchip ${on.has(n.id)?"on":""}" title="${esc(n.src)}">${on.has(n.id)?"✓ ":""}${n.n}</span>`).join("");
   loadPhotos();
 }
 
